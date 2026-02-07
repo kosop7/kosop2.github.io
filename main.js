@@ -24,7 +24,7 @@ window.addEventListener("resize", resize);
 const gameState = {
   scene: 0,
   dialogueIndex: 0,
-  mode: "dialogue", // dialogue, pickup, chase, tarot, explore, loop, performance, candy, chaos, boat, ending
+  mode: "dialogue", // dialogue, pickup, tarot, explore, loop, performance, candy, chaos, boat, ending
   inventory: [],
   memoryPieces: [],
   draggingItem: null,
@@ -34,6 +34,9 @@ const gameState = {
   choiceButtons: [],
   subStage: 0,
   score: 0,
+
+  // candy game
+  candyOrder: [],
 };
 
 /* =====================
@@ -199,13 +202,13 @@ const mansionRooms = [
   { name: "어린이 방", visited: false },
 ];
 
-// --- Chapter 6: Candy ---
+// --- Chapter 6: Candy (TOUCH ORDER VERSION) ---
 const candies = [
-  { size: 5, color: "pink", x: 80, y: 420 },
-  { size: 4, color: "purple", x: 160, y: 420 },
-  { size: 3, color: "lavender", x: 240, y: 420 },
-  { size: 2, color: "red", x: 320, y: 420 },
-  { size: 1, color: "darkred", x: 400, y: 420 },
+  { size: 5, color: "pink", x: 90, y: 430, selected: false },
+  { size: 4, color: "purple", x: 170, y: 430, selected: false },
+  { size: 3, color: "lavender", x: 250, y: 430, selected: false },
+  { size: 2, color: "red", x: 330, y: 430, selected: false },
+  { size: 1, color: "darkred", x: 410, y: 430, selected: false },
 ];
 
 /* =====================================================
@@ -218,6 +221,7 @@ function handleTap() {
   else if (gameState.mode === "explore") exploreTap();
   else if (gameState.mode === "loop") loopTap();
   else if (gameState.mode === "performance") performanceTap();
+  else if (gameState.mode === "candy") candyTap();
   else if (gameState.mode === "chaos") chaosTap();
   else if (gameState.mode === "boat") boatTap();
 }
@@ -405,45 +409,40 @@ function performanceTap() {
 }
 
 /* =====================================================
-   CHAPTER 6 — CANDY PUZZLE
+   CHAPTER 6 — CANDY (TOUCH ORDER)
 ===================================================== */
 
 function startCandyPuzzle() {
   gameState.mode = "candy";
-  gameState.draggingItem = null;
+  gameState.candyOrder = [];
+  candies.forEach(c => c.selected = false);
 }
 
-function updateCandy() {
-  const x = gameState.touchX;
-  const y = gameState.touchY;
-
-  if (isTouching && !gameState.draggingItem) {
-    for (const c of candies) {
-      if (distance(x, y, c.x, c.y) < 30) {
-        gameState.draggingItem = c;
-        break;
-      }
+function candyTap() {
+  for (const c of candies) {
+    const r = 18 + c.size * 3;
+    if (!c.selected && distance(gameState.touchX, gameState.touchY, c.x, c.y) < r) {
+      c.selected = true;
+      gameState.candyOrder.push(c.size);
+      break;
     }
   }
 
-  if (gameState.draggingItem) {
-    gameState.draggingItem.x = x;
-    gameState.draggingItem.y = y;
+  const correct = [5, 4, 3, 2, 1];
+
+  // 틀리면 리셋
+  for (let i = 0; i < gameState.candyOrder.length; i++) {
+    if (gameState.candyOrder[i] !== correct[i]) {
+      gameState.candyOrder = [];
+      candies.forEach(c => c.selected = false);
+      return;
+    }
   }
 
-  if (!isTouching && gameState.draggingItem) {
-    gameState.draggingItem = null;
-
-    const sorted = [...candies].sort((a, b) => b.size - a.size);
-    let ok = true;
-    for (let i = 0; i < candies.length; i++) {
-      if (candies[i] !== sorted[i]) ok = false;
-    }
-
-    if (ok) {
-      gameState.scene = 6;
-      gameState.mode = "dialogue";
-    }
+  // 성공
+  if (gameState.candyOrder.length === correct.length) {
+    gameState.scene = 6;
+    gameState.mode = "dialogue";
   }
 }
 
@@ -497,7 +496,6 @@ function boatTap() {
 
 function update() {
   if (gameState.mode === "pickup") updatePickup();
-  if (gameState.mode === "candy") updateCandy();
 }
 
 /* =====================================================
@@ -1048,65 +1046,70 @@ function drawCeline(x, y, outfit = "coat") {
   ctx.fillRect(-6, -2, 12, 8);
 
   // head
-  ctx.fillStyle = "#f2f2f2";
+  ctx.fillStyle = "#f5f5f5";
   ctx.beginPath();
   ctx.arc(0, -24, 18, 0, Math.PI * 2);
   ctx.fill();
 
-  // hair — long straight black
+  /* ---- FIXED FACE VISIBILITY ---- */
+
+  // hair back layer
   ctx.fillStyle = "#111";
   ctx.beginPath();
   ctx.arc(0, -26, 20, Math.PI, 0);
   ctx.fill();
-  ctx.fillRect(-20, -26, 40, 38);
+  ctx.fillRect(-20, -26, 40, 34);
 
-  // bangs
+  // bangs (raised so eyes visible)
   ctx.fillStyle = "#0a0a0a";
   ctx.beginPath();
-  ctx.moveTo(-16, -26);
-  ctx.lineTo(0, -20);
-  ctx.lineTo(16, -26);
+  ctx.moveTo(-14, -30);
+  ctx.lineTo(0, -22);
+  ctx.lineTo(14, -30);
   ctx.closePath();
   ctx.fill();
 
   // eyebrows
-  ctx.strokeStyle = "#111";
+  ctx.strokeStyle = "#000";
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(-10, -28);
+  ctx.moveTo(-9, -28);
   ctx.lineTo(-2, -27);
   ctx.moveTo(2, -27);
-  ctx.lineTo(10, -28);
+  ctx.lineTo(9, -28);
   ctx.stroke();
 
-  // eyes
-  ctx.fillStyle = "#111";
+  // eyes (bigger & higher contrast)
+  ctx.fillStyle = "#000";
   ctx.beginPath();
-  ctx.arc(-6, -24, 2.5, 0, Math.PI * 2);
-  ctx.arc(6, -24, 2.5, 0, Math.PI * 2);
+  ctx.arc(-6, -23, 3, 0, Math.PI * 2);
+  ctx.arc(6, -23, 3, 0, Math.PI * 2);
   ctx.fill();
 
   // eyeliner flick
-  ctx.strokeStyle = "#111";
+  ctx.strokeStyle = "#000";
   ctx.beginPath();
-  ctx.moveTo(-9, -24);
-  ctx.lineTo(-12, -25);
-  ctx.moveTo(9, -24);
-  ctx.lineTo(12, -25);
+  ctx.moveTo(-9, -23);
+  ctx.lineTo(-13, -24);
+  ctx.moveTo(9, -23);
+  ctx.lineTo(13, -24);
   ctx.stroke();
 
   // nose
   ctx.strokeStyle = "#bbb";
   ctx.beginPath();
-  ctx.moveTo(0, -22);
-  ctx.lineTo(1, -18);
+  ctx.moveTo(0, -21);
+  ctx.lineTo(1, -17);
   ctx.stroke();
 
   // mouth — mischievous smile
-  ctx.strokeStyle = "#333";
+  ctx.strokeStyle = "#222";
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(-6, -16);
-  ctx.quadraticCurveTo(0, -12, 8, -16);
+  ctx.moveTo(-6, -15);
+  ctx.quadraticCurveTo(2, -10, 10, -15);
   ctx.stroke();
+  ctx.lineWidth = 1;
 
   ctx.restore();
 }
@@ -1369,14 +1372,16 @@ function drawCandy() {
     }
     ctx.fillStyle = grad;
     ctx.fill();
-    ctx.strokeStyle = "#333";
+    ctx.strokeStyle = c.selected ? "#00ffcc" : "#333";
+    ctx.lineWidth = c.selected ? 3 : 1;
     ctx.stroke();
+    ctx.lineWidth = 1;
   }
 
   ctx.fillStyle = "#fff";
   ctx.font = "14px sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText("큰 사탕 → 작은 사탕 순으로 배열", canvas.width / 2, canvas.height * 0.72);
+  ctx.fillText("큰 사탕부터 작은 사탕까지 순서대로 탭", canvas.width / 2, canvas.height * 0.72);
 }
 
 function drawChaos() {
