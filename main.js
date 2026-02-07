@@ -1,14 +1,11 @@
-/* =========================================================
-   셀린느와 줄리 배타러 가다
-   단일 JS 캔버스 기반 모바일 웹 게임
-   버그 수정 완료 안정판
-   ========================================================= */
+/* ================================
+   CELINE & JULIE — SINGLE FILE GAME
+   Mobile Portrait 9:16
+   Canvas only, no images
+================================ */
 
-const canvas = document.getElementById("game");
+const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
-
-const dialogueBox = document.getElementById("dialogue");
-const choicesBox = document.getElementById("choices");
 
 function resize() {
   canvas.width = window.innerWidth;
@@ -17,705 +14,65 @@ function resize() {
 resize();
 window.addEventListener("resize", resize);
 
-const W = () => canvas.width;
-const H = () => canvas.height;
+/* =====================
+   GLOBAL GAME STATE
+===================== */
 
-let lastTime = 0;
+const gameState = {
+  scene: 0,
+  dialogueIndex: 0,
+  mode: "dialogue", // dialogue, pickup, chase, puzzle, tarot, explore, loop, performance, candy, escape, boat, ending
+  inventory: [],
+  draggingItem: null,
+  touchX: 0,
+  touchY: 0,
+};
 
-/* =========================================================
-   유틸
-   ========================================================= */
+/* =====================
+   INPUT SYSTEM
+===================== */
 
-function clamp(v, min, max) {
-  return Math.max(min, Math.min(max, v));
-}
-
-/* =========================================================
-   터치 입력 시스템
-   ========================================================= */
-
-let justTapped = false;
-let tapPos = { x: 0, y: 0 };
-let dragging = false;
-let dragPos = { x: 0, y: 0 };
+let isTouching = false;
 
 canvas.addEventListener("touchstart", e => {
   const t = e.touches[0];
-  const rect = canvas.getBoundingClientRect();
-  tapPos.x = t.clientX - rect.left;
-  tapPos.y = t.clientY - rect.top;
-  justTapped = true;
-  dragging = true;
-  dragPos = { ...tapPos };
+  gameState.touchX = t.clientX;
+  gameState.touchY = t.clientY;
+  isTouching = true;
+  handleTap();
 });
 
 canvas.addEventListener("touchmove", e => {
-  if (!dragging) return;
+  if (!isTouching) return;
   const t = e.touches[0];
-  const rect = canvas.getBoundingClientRect();
-  dragPos.x = t.clientX - rect.left;
-  dragPos.y = t.clientY - rect.top;
+  gameState.touchX = t.clientX;
+  gameState.touchY = t.clientY;
 });
 
 canvas.addEventListener("touchend", () => {
-  dragging = false;
+  isTouching = false;
+  gameState.draggingItem = null;
 });
 
-/* =========================================================
-   전역 게임 상태
-   ========================================================= */
-
-let gameState = {
-  scene: 0,
-  subState: "dialogue",
-  dialogueIndex: 0,
-  inventory: [],
-  memoryPieces: [],
-  flags: {},
-  ending: null
-};
-
-/* =========================================================
-   캐릭터 캔버스 렌더링
-   ========================================================= */
-
-function drawJuliette(x, y, scale, outfit = "early", mood = "neutral") {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(scale, scale);
-
-  // 몸통
-  ctx.fillStyle = "#ddd";
-  ctx.beginPath();
-  ctx.roundRect(-18, 30, 36, 60, 10);
-  ctx.fill();
-
-  // 의상
-  if (outfit === "early") {
-    ctx.fillStyle = "#c8b89a";
-    ctx.beginPath();
-    ctx.roundRect(-22, 28, 44, 70, 12);
-    ctx.fill();
-    ctx.fillStyle = "#999";
-    ctx.beginPath();
-    ctx.ellipse(0, 35, 18, 8, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  if (outfit === "mid") {
-    ctx.fillStyle = "#eee";
-    ctx.beginPath();
-    ctx.roundRect(-20, 30, 40, 60, 10);
-    ctx.fill();
-    ctx.strokeStyle = "#bbb";
-    for (let i = -16; i < 16; i += 6) {
-      ctx.beginPath();
-      ctx.moveTo(i, 35);
-      ctx.lineTo(i, 85);
-      ctx.stroke();
-    }
-  }
-  if (outfit === "late") {
-    ctx.fillStyle = "#f0f0f0";
-    ctx.beginPath();
-    ctx.roundRect(-20, 30, 40, 60, 10);
-    ctx.fill();
-    ctx.fillStyle = "#ddd";
-    ctx.beginPath();
-    ctx.roundRect(-22, 70, 44, 30, 10);
-    ctx.fill();
-  }
-
-  // 다리
-  ctx.fillStyle = "#aaa";
-  ctx.fillRect(-12, 90, 10, 30);
-  ctx.fillRect(2, 90, 10, 30);
-
-  // 팔
-  ctx.fillStyle = "#ccc";
-  ctx.fillRect(-28, 38, 8, 40);
-  ctx.fillRect(20, 38, 8, 40);
-
-  // 머리
-  ctx.fillStyle = "#ffe0cc";
-  ctx.beginPath();
-  ctx.arc(0, 0, 22, 0, Math.PI * 2);
-  ctx.fill();
-
-  // 머리카락 (주황 뽀글)
-  ctx.fillStyle = "#e67e22";
-  for (let i = 0; i < 16; i++) {
-    const a = (Math.PI * 2 / 16) * i;
-    ctx.beginPath();
-    ctx.arc(Math.cos(a) * 22, Math.sin(a) * 22 - 4, 6, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // 안경
-  ctx.strokeStyle = "#555";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(-7, -2, 6, 0, Math.PI * 2);
-  ctx.arc(7, -2, 6, 0, Math.PI * 2);
-  ctx.moveTo(-1, -2);
-  ctx.lineTo(1, -2);
-  ctx.stroke();
-
-  // 눈
-  ctx.fillStyle = "#222";
-  ctx.beginPath();
-  ctx.arc(-7, -2, 2, 0, Math.PI * 2);
-  ctx.arc(7, -2, 2, 0, Math.PI * 2);
-  ctx.fill();
-
-  // 입
-  ctx.strokeStyle = "#444";
-  ctx.beginPath();
-  if (mood === "shy") ctx.arc(0, 6, 4, 0, Math.PI);
-  else if (mood === "happy") ctx.arc(0, 6, 6, 0, Math.PI);
-  else {
-    ctx.moveTo(-4, 6);
-    ctx.lineTo(4, 6);
-  }
-  ctx.stroke();
-
-  // 책
-  ctx.fillStyle = "#999";
-  ctx.beginPath();
-  ctx.roundRect(12, 55, 16, 22, 3);
-  ctx.fill();
-
-  ctx.restore();
-}
-
-function drawCeline(x, y, scale, outfit = "early", mood = "smirk") {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(scale, scale);
-
-  // 몸통
-  ctx.fillStyle = "#ddd";
-  ctx.beginPath();
-  ctx.roundRect(-18, 30, 36, 60, 10);
-  ctx.fill();
-
-  if (outfit === "early") {
-    ctx.fillStyle = "#c0392b";
-    ctx.beginPath();
-    ctx.roundRect(-22, 28, 44, 70, 12);
-    ctx.fill();
-    ctx.fillStyle = "#c0392b";
-    ctx.beginPath();
-    ctx.arc(0, -22, 16, Math.PI, Math.PI * 2);
-    ctx.fill();
-    ctx.fillRect(-16, -22, 32, 6);
-  }
-
-  if (outfit === "mid") {
-    ctx.fillStyle = "#111";
-    ctx.beginPath();
-    ctx.roundRect(-20, 30, 40, 50, 10);
-    ctx.fill();
-    ctx.fillStyle = "#666";
-    ctx.beginPath();
-    ctx.roundRect(-20, 80, 40, 20, 8);
-    ctx.fill();
-  }
-
-  if (outfit === "magician") {
-    ctx.fillStyle = "#111";
-    ctx.beginPath();
-    ctx.roundRect(-22, 28, 44, 70, 12);
-    ctx.fill();
-    ctx.fillStyle = "#000";
-    ctx.beginPath();
-    ctx.moveTo(-22, 28);
-    ctx.lineTo(-40, 110);
-    ctx.lineTo(40, 110);
-    ctx.lineTo(22, 28);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = "#111";
-    ctx.fillRect(-14, -40, 28, 20);
-    ctx.fillRect(-18, -22, 36, 6);
-  }
-
-  // 다리
-  ctx.fillStyle = "#111";
-  ctx.fillRect(-12, 90, 10, 30);
-  ctx.fillRect(2, 90, 10, 30);
-
-  // 팔
-  ctx.fillStyle = "#ccc";
-  ctx.fillRect(-28, 38, 8, 40);
-  ctx.fillRect(20, 38, 8, 40);
-
-  // 머리
-  ctx.fillStyle = "#ffe0cc";
-  ctx.beginPath();
-  ctx.arc(0, 0, 22, 0, Math.PI * 2);
-  ctx.fill();
-
-  // 머리카락
-  ctx.fillStyle = "#111";
-  ctx.beginPath();
-  ctx.moveTo(-22, -5);
-  ctx.quadraticCurveTo(-30, 20, -24, 50);
-  ctx.lineTo(-10, 50);
-  ctx.lineTo(-10, -5);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.moveTo(22, -5);
-  ctx.quadraticCurveTo(30, 20, 24, 50);
-  ctx.lineTo(10, 50);
-  ctx.lineTo(10, -5);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.moveTo(-18, -10);
-  ctx.quadraticCurveTo(0, -18, 18, -10);
-  ctx.lineTo(18, -2);
-  ctx.quadraticCurveTo(0, -8, -18, -2);
-  ctx.closePath();
-  ctx.fill();
-
-  // 눈
-  ctx.fillStyle = "#222";
-  ctx.beginPath();
-  ctx.arc(-7, -2, 2, 0, Math.PI * 2);
-  ctx.arc(7, -2, 2, 0, Math.PI * 2);
-  ctx.fill();
-
-  // 입
-  ctx.strokeStyle = "#222";
-  ctx.beginPath();
-  if (mood === "smirk") {
-    ctx.moveTo(-4, 6);
-    ctx.quadraticCurveTo(2, 10, 6, 6);
-  } else if (mood === "happy") {
-    ctx.arc(0, 6, 6, 0, Math.PI);
-  } else {
-    ctx.moveTo(-4, 6);
-    ctx.lineTo(4, 6);
-  }
-  ctx.stroke();
-
-  ctx.restore();
-}
-
-function drawMadeleine(x, y, scale) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(scale, scale);
-
-  ctx.fillStyle = "#f5f5f5";
-  ctx.beginPath();
-  ctx.moveTo(-20, 30);
-  ctx.lineTo(0, 100);
-  ctx.lineTo(20, 30);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.fillStyle = "#eee";
-  ctx.beginPath();
-  ctx.roundRect(-14, 30, 28, 40, 8);
-  ctx.fill();
-
-  ctx.fillStyle = "#ddd";
-  ctx.fillRect(-26, 38, 8, 30);
-  ctx.fillRect(18, 38, 8, 30);
-
-  ctx.fillStyle = "#ffe0cc";
-  ctx.beginPath();
-  ctx.arc(0, 0, 20, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = "#f1c40f";
-  ctx.beginPath();
-  ctx.moveTo(-20, -2);
-  ctx.quadraticCurveTo(-24, 12, -18, 26);
-  ctx.lineTo(18, 26);
-  ctx.quadraticCurveTo(24, 12, 20, -2);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.strokeStyle = "#444";
-  ctx.beginPath();
-  ctx.moveTo(-8, 2);
-  ctx.lineTo(-4, 2);
-  ctx.moveTo(4, 2);
-  ctx.lineTo(8, 2);
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.moveTo(-3, 10);
-  ctx.lineTo(3, 10);
-  ctx.stroke();
-
-  ctx.restore();
-}
-
-function drawOlivier(x, y, scale) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(scale, scale);
-
-  ctx.fillStyle = "#111";
-  ctx.beginPath();
-  ctx.roundRect(-20, 30, 40, 60, 10);
-  ctx.fill();
-
-  ctx.fillStyle = "#eee";
-  ctx.fillRect(-6, 30, 12, 60);
-
-  ctx.fillStyle = "#333";
-  ctx.beginPath();
-  ctx.moveTo(0, 30);
-  ctx.lineTo(-4, 50);
-  ctx.lineTo(0, 70);
-  ctx.lineTo(4, 50);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.fillStyle = "#111";
-  ctx.fillRect(-12, 90, 10, 30);
-  ctx.fillRect(2, 90, 10, 30);
-
-  ctx.fillStyle = "#222";
-  ctx.fillRect(-28, 38, 8, 40);
-  ctx.fillRect(20, 38, 8, 40);
-
-  ctx.fillStyle = "#e0c8b0";
-  ctx.beginPath();
-  ctx.arc(0, 0, 20, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = "#333";
-  ctx.beginPath();
-  ctx.arc(0, -8, 20, Math.PI, Math.PI * 2);
-  ctx.fill();
-  ctx.fillRect(-14, 8, 28, 12);
-
-  ctx.fillStyle = "#222";
-  ctx.beginPath();
-  ctx.arc(-6, -2, 2, 0, Math.PI * 2);
-  ctx.arc(6, -2, 2, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.strokeStyle = "#444";
-  ctx.beginPath();
-  ctx.moveTo(-4, 8);
-  ctx.lineTo(4, 8);
-  ctx.stroke();
-
-  ctx.restore();
-}
-
-function drawCamille(x, y, scale) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(scale, scale);
-
-  ctx.fillStyle = "#111";
-  ctx.beginPath();
-  ctx.roundRect(-18, 30, 36, 60, 10);
-  ctx.fill();
-
-  ctx.fillStyle = "#222";
-  ctx.fillRect(-12, 90, 10, 30);
-  ctx.fillRect(2, 90, 10, 30);
-
-  ctx.fillStyle = "#222";
-  ctx.fillRect(-28, 38, 8, 40);
-  ctx.fillRect(20, 38, 8, 40);
-
-  ctx.fillStyle = "#e0c8b0";
-  ctx.beginPath();
-  ctx.arc(0, 0, 20, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = "#111";
-  ctx.beginPath();
-  ctx.arc(0, -8, 20, Math.PI, Math.PI * 2);
-  ctx.fill();
-
-  ctx.strokeStyle = "#222";
-  ctx.beginPath();
-  ctx.moveTo(-10, -2);
-  ctx.lineTo(-4, -4);
-  ctx.moveTo(10, -2);
-  ctx.lineTo(4, -4);
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.moveTo(-4, 8);
-  ctx.lineTo(4, 8);
-  ctx.stroke();
-
-  ctx.restore();
-}
-
-function drawSophie(x, y, scale) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(scale, scale);
-
-  ctx.fillStyle = "#f1c4d7";
-  ctx.beginPath();
-  ctx.roundRect(-18, 30, 36, 60, 10);
-  ctx.fill();
-
-  ctx.fillStyle = "#eee";
-  ctx.fillRect(-12, 90, 10, 30);
-  ctx.fillRect(2, 90, 10, 30);
-
-  ctx.fillStyle = "#f0d0e0";
-  ctx.fillRect(-28, 38, 8, 40);
-  ctx.fillRect(20, 38, 8, 40);
-
-  ctx.fillStyle = "#ffe0cc";
-  ctx.beginPath();
-  ctx.arc(0, 0, 20, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = "#f7d774";
-  ctx.beginPath();
-  ctx.arc(0, -8, 20, Math.PI, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = "#444";
-  ctx.beginPath();
-  ctx.arc(-6, -2, 2, 0, Math.PI * 2);
-  ctx.arc(6, -2, 2, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.strokeStyle = "#666";
-  ctx.beginPath();
-  ctx.arc(0, 8, 4, 0, Math.PI);
-  ctx.stroke();
-
-  ctx.restore();
-}
-
-/* =========================================================
-   UI
-   ========================================================= */
-
-function showDialogue(text) {
-  dialogueBox.style.display = "block";
-  dialogueBox.innerText = text;
-}
-function hideDialogue() {
-  dialogueBox.style.display = "none";
-}
-
-/* =========================================================
-   배경
-   ========================================================= */
-
-function drawMontmartre() {
-  const g = ctx.createLinearGradient(0, 0, 0, H());
-  g.addColorStop(0, "#8B9BA5");
-  g.addColorStop(1, "#B5C5D3");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W(), H());
-
-  for (let i = 0; i < 5; i++) {
-    const x = W() * 0.1 + i * W() * 0.18;
-    ctx.fillStyle = "#555";
-    ctx.fillRect(x - 5, H() * 0.5, 10, H() * 0.3);
-    ctx.fillStyle = "#333";
-    ctx.beginPath();
-    ctx.arc(x, H() * 0.45, 40, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  ctx.fillStyle = "#666";
-  ctx.fillRect(W() * 0.3, H() * 0.7, W() * 0.4, 12);
-  ctx.fillRect(W() * 0.32, H() * 0.65, W() * 0.36, 8);
-
-  ctx.fillStyle = "#777";
-  ctx.beginPath();
-  ctx.moveTo(W() * 0.75, H() * 0.4);
-  ctx.lineTo(W() * 0.9, H() * 0.4);
-  ctx.lineTo(W() * 0.9, H() * 0.6);
-  ctx.lineTo(W() * 0.75, H() * 0.6);
-  ctx.closePath();
-  ctx.fill();
-}
-
-function drawApartment() {
-  ctx.fillStyle = "#d8d2c8";
-  ctx.fillRect(0, 0, W(), H());
-
-  ctx.fillStyle = "#bcd";
-  ctx.fillRect(W() * 0.6, H() * 0.15, W() * 0.25, H() * 0.25);
-  ctx.strokeStyle = "#999";
-  ctx.strokeRect(W() * 0.6, H() * 0.15, W() * 0.25, H() * 0.25);
-
-  ctx.fillStyle = "#8b6f47";
-  ctx.fillRect(W() * 0.05, H() * 0.2, W() * 0.25, H() * 0.6);
-
-  for (let i = 0; i < 6; i++) {
-    ctx.fillStyle = i % 2 === 0 ? "#c0392b" : "#2980b9";
-    ctx.fillRect(W() * 0.06, H() * (0.22 + i * 0.09), W() * 0.23, H() * 0.05);
-  }
-
-  ctx.fillStyle = "#999";
-  ctx.fillRect(W() * 0.4, H() * 0.7, W() * 0.2, H() * 0.05);
-  ctx.fillRect(W() * 0.42, H() * 0.65, W() * 0.18, H() * 0.05);
-}
-
-function drawMansionOutside() {
-  const g = ctx.createLinearGradient(0, 0, 0, H());
-  g.addColorStop(0, "#666");
-  g.addColorStop(1, "#444");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W(), H());
-
-  ctx.fillStyle = "#333";
-  ctx.fillRect(W() * 0.2, H() * 0.2, W() * 0.6, H() * 0.6);
-
-  ctx.fillStyle = "#111";
-  ctx.fillRect(W() * 0.45, H() * 0.45, W() * 0.1, H() * 0.25);
-
-  ctx.fillStyle = "#444";
-  ctx.fillRect(0, H() * 0.6, W(), H() * 0.1);
-}
-
-function drawMansionInside() {
-  ctx.fillStyle = "#2c2c2c";
-  ctx.fillRect(0, 0, W(), H());
-
-  ctx.fillStyle = "#444";
-  ctx.fillRect(W() * 0.35, H() * 0.5, W() * 0.3, H() * 0.25);
-  ctx.fillStyle = "#222";
-  ctx.fillRect(W() * 0.4, H() * 0.55, W() * 0.2, H() * 0.15);
-
-  ctx.fillStyle = "#551111";
-  ctx.fillRect(0, 0, W() * 0.2, H());
-  ctx.fillRect(W() * 0.8, 0, W() * 0.2, H());
-
-  ctx.fillStyle = "#555";
-  ctx.fillRect(W() * 0.1, H() * 0.2, W() * 0.15, H() * 0.25);
-  ctx.fillRect(W() * 0.75, H() * 0.2, W() * 0.15, H() * 0.25);
-}
-
-function drawCabaret() {
-  ctx.fillStyle = "#300";
-  ctx.fillRect(0, 0, W(), H());
-
-  ctx.fillStyle = "#111";
-  ctx.fillRect(W() * 0.2, H() * 0.55, W() * 0.6, H() * 0.2);
-
-  ctx.fillStyle = "#800";
-  ctx.beginPath();
-  ctx.moveTo(0, 0);
-  ctx.lineTo(W() * 0.2, H() * 0.55);
-  ctx.lineTo(0, H());
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.moveTo(W(), 0);
-  ctx.lineTo(W() * 0.8, H() * 0.55);
-  ctx.lineTo(W(), H());
-  ctx.closePath();
-  ctx.fill();
-
-  const g = ctx.createRadialGradient(W() / 2, H() * 0.4, 10, W() / 2, H() * 0.4, W() * 0.3);
-  g.addColorStop(0, "rgba(255,255,200,0.8)");
-  g.addColorStop(1, "rgba(255,255,200,0)");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W(), H());
-}
-
-function drawNightApartment() {
-  ctx.fillStyle = "#1c1c1c";
-  ctx.fillRect(0, 0, W(), H());
-
-  ctx.fillStyle = "#444";
-  ctx.fillRect(W() * 0.2, H() * 0.6, W() * 0.6, H() * 0.15);
-
-  const g = ctx.createRadialGradient(W() * 0.5, H() * 0.55, 10, W() * 0.5, H() * 0.55, W() * 0.4);
-  g.addColorStop(0, "rgba(255,240,200,0.7)");
-  g.addColorStop(1, "rgba(255,240,200,0)");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W(), H());
-
-  ctx.fillStyle = "#f5f5b5";
-  ctx.fillRect(W() * 0.1, H() * 0.2, W() * 0.2, H() * 0.15);
-  ctx.fillRect(W() * 0.7, H() * 0.25, W() * 0.2, H() * 0.15);
-}
-
-function drawBirthday() {
-  ctx.fillStyle = "#2b2b2b";
-  ctx.fillRect(0, 0, W(), H());
-
-  for (let i = 0; i < 6; i++) {
-    ctx.fillStyle = i % 2 === 0 ? "#c0392b" : "#2980b9";
-    ctx.beginPath();
-    ctx.arc(W() * (0.2 + i * 0.1), H() * 0.2, 20, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  ctx.fillStyle = "#eee";
-  ctx.fillRect(W() * 0.4, H() * 0.65, W() * 0.2, H() * 0.05);
-  ctx.fillStyle = "#ddd";
-  ctx.fillRect(W() * 0.42, H() * 0.6, W() * 0.16, H() * 0.05);
-  ctx.fillStyle = "#ccc";
-  ctx.fillRect(W() * 0.44, H() * 0.55, W() * 0.12, H() * 0.05);
-}
-
-function drawSeine() {
-  const g = ctx.createLinearGradient(0, 0, 0, H());
-  g.addColorStop(0, "#222");
-  g.addColorStop(1, "#000");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W(), H());
-
-  ctx.fillStyle = "#111";
-  ctx.fillRect(0, H() * 0.6, W(), H() * 0.4);
-
-  for (let i = 0; i < 20; i++) {
-    ctx.fillStyle = `rgba(255,255,255,${Math.random() * 0.1})`;
-    ctx.fillRect(Math.random() * W(), H() * (0.6 + Math.random() * 0.4), 30, 2);
-  }
-
-  ctx.fillStyle = "#654321";
-  ctx.beginPath();
-  ctx.moveTo(W() * 0.4, H() * 0.7);
-  ctx.lineTo(W() * 0.6, H() * 0.7);
-  ctx.lineTo(W() * 0.55, H() * 0.8);
-  ctx.lineTo(W() * 0.45, H() * 0.8);
-  ctx.closePath();
-  ctx.fill();
-}
-
-function drawParkSpring() {
-  ctx.fillStyle = "#cfe9c6";
-  ctx.fillRect(0, 0, W(), H());
-
-  for (let i = 0; i < 5; i++) {
-    const x = W() * 0.1 + i * W() * 0.18;
-    ctx.fillStyle = "#7b5a3c";
-    ctx.fillRect(x - 5, H() * 0.5, 10, H() * 0.3);
-    ctx.fillStyle = "#4caf50";
-    ctx.beginPath();
-    ctx.arc(x, H() * 0.45, 40, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  ctx.fillStyle = "#888";
-  ctx.fillRect(W() * 0.3, H() * 0.7, W() * 0.4, 12);
-  ctx.fillRect(W() * 0.32, H() * 0.65, W() * 0.36, 8);
-}
-
-/* =========================================================
-   스토리 데이터 (대사 원문 유지)
-   ========================================================= */
+canvas.addEventListener("mousedown", e => {
+  gameState.touchX = e.clientX;
+  gameState.touchY = e.clientY;
+  isTouching = true;
+  handleTap();
+});
+canvas.addEventListener("mousemove", e => {
+  if (!isTouching) return;
+  gameState.touchX = e.clientX;
+  gameState.touchY = e.clientY;
+});
+canvas.addEventListener("mouseup", () => {
+  isTouching = false;
+  gameState.draggingItem = null;
+});
+
+/* =====================
+   SCENE DATA
+===================== */
 
 const scenes = [
   {
@@ -726,517 +83,44 @@ const scenes = [
       "줄리: \"잠깐, 이거 좀 적어줘요...\""
     ]
   },
-  {
-    name: "줄리의 아파트",
-    dialogues: [
-      "줄리: \"나 쫓아다니는 자인줄 알았어\"",
-      "셀린느: \"어디 쉴 데가 있어야겠네\"",
-      "(타로카드 읽기 장면)"
-    ]
-  },
-  {
-    name: "저택 앞",
-    dialogues: [
-      "셀린느: \"그 집 주소가 어떻게 된다구?\"",
-      "줄리: \"뽐므의 나딜가 7a\"",
-      "(문고리 터치 시 안으로 들어감)"
-    ]
-  },
-  {
-    name: "저택 내부",
-    dialogues: [
-      "까미유: \"마들린, 베게 밑에 숨지 말라고 했잖아\"",
-      "소피: \"이 일엔 참견 말아요, 올리비에\"",
-      "올리비에: \"글쎄, 모르겠네요...\""
-    ]
-  },
-  {
-    name: "카바레 클럽",
-    dialogues: [
-      "셀린느: (무대 위에서) \"나는 문학소녀에요...\"",
-      "(뒤에서 줄리가 구경함)"
-    ]
-  },
-  {
-    name: "밤의 아파트",
-    dialogues: [
-      "줄리: \"하나도 기억 안 나\"",
-      "셀린느: \"좋아, 같이 가자구!\"",
-      "(사탕 조합하기)"
-    ]
-  },
-  {
-    name: "마들린의 생일",
-    dialogues: [
-      "소피: \"생일 축하해, 마들린!\"",
-      "까미유: (나딸리의 옷을 입고) \"이 옷이, 정말요?\"",
-      "(긴장감 고조)"
-    ]
-  },
-  {
-    name: "탈출",
-    dialogues: [
-      "줄리: \"다시 못 돌아오면 어쩐다지?\"",
-      "셀린느: \"다행히 우리 수중엔... 공룡 눈알과 토끼풀이 있어\"",
-      "(보트 타기)"
-    ]
-  },
-  {
-    name: "엔딩 공원",
-    dialogues: [
-      "(역전된 상황)",
-      "셀린느: (벤치에 앉아 졸고 있음)",
-      "줄리: (지나가며 책을 떨어뜨림 - \"이상한 나라의 앨리스\")"
-    ]
-  }
+  { name: "줄리의 아파트", dialogues: [
+    "줄리: \"나 쫓아다니는 자인줄 알았어\"",
+    "셀린느: \"어디 쉴 데가 있어야겠네\"",
+    "(타로카드 읽기 장면)"
+  ]},
+  { name: "저택 앞", dialogues: [
+    "셀린느: \"그 집 주소가 어떻게 된다구?\"",
+    "줄리: \"뽐므의 나딜가 7a\"",
+    "(문고리 터치 시 안으로 들어감)"
+  ]},
 ];
 
-/* =========================================================
-   미니게임
-   ========================================================= */
+/* =====================
+   PICKUP MINI GAME DATA
+===================== */
 
-let miniGame = null;
+const pickupItems = [
+  { name: "스카프", x: 120, y: 420, r: 35, picked: false },
+  { name: "열쇠", x: 260, y: 500, r: 28, picked: false },
+  { name: "마술봉", x: 180, y: 620, r: 30, picked: false },
+];
 
-/* ---------- 1. 물건 줍기 ---------- */
+const bagArea = { x: 0, y: 0, w: 0, h: 0 };
 
-function startPickupGame() {
-  miniGame = {
-    type: "pickup",
-    items: [
-      { name: "scarf", x: W() * 0.3, y: H() * 0.7, r: 20, collected: false },
-      { name: "key", x: W() * 0.5, y: H() * 0.75, r: 16, collected: false },
-      { name: "wand", x: W() * 0.7, y: H() * 0.7, r: 18, collected: false }
-    ]
-  };
-  hideDialogue();
-}
+/* =====================
+   CORE FLOW
+===================== */
 
-function updatePickupGame() {
-  if (!justTapped) return;
-
-  miniGame.items.forEach(it => {
-    if (!it.collected) {
-      const d = Math.hypot(tapPos.x - it.x, tapPos.y - it.y);
-      if (d < it.r + 20) {
-        it.collected = true;
-        gameState.inventory.push(it.name);
-      }
-    }
-  });
-
-  if (miniGame.items.every(i => i.collected)) {
-    miniGame = null;
-    gameState.subState = "dialogue";
-    showDialogue(scenes[0].dialogues[gameState.dialogueIndex]);
+function handleTap() {
+  if (gameState.mode === "dialogue") {
+    nextDialogue();
   }
 }
-
-function drawPickupGame() {
-  miniGame.items.forEach(it => {
-    if (it.collected) return;
-    if (it.name === "scarf") {
-      ctx.fillStyle = "#c0392b";
-      ctx.beginPath();
-      ctx.arc(it.x, it.y, it.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    if (it.name === "key") {
-      ctx.fillStyle = "#f1c40f";
-      ctx.beginPath();
-      ctx.arc(it.x, it.y, it.r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillRect(it.x + 10, it.y - 2, 12, 4);
-    }
-    if (it.name === "wand") {
-      ctx.fillStyle = "#eee";
-      ctx.fillRect(it.x - 2, it.y - 20, 4, 40);
-      ctx.fillStyle = "#fff";
-      ctx.beginPath();
-      ctx.arc(it.x, it.y - 22, 6, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  });
-}
-
-/* ---------- 2. 달리기 ---------- */
-
-function startChaseGame() {
-  miniGame = {
-    type: "chase",
-    playerX: W() / 2,
-    obstacles: Array.from({ length: 5 }, (_, i) => ({
-      x: Math.random() * W(),
-      y: -i * 200,
-      r: 20
-    })),
-    progress: 0
-  };
-  hideDialogue();
-}
-
-function updateChaseGame(dt) {
-  if (dragging) miniGame.playerX = clamp(dragPos.x, 40, W() - 40);
-
-  miniGame.obstacles.forEach(o => {
-    o.y += dt * 0.25;
-    if (o.y > H() + 50) {
-      o.y = -Math.random() * 200;
-      o.x = Math.random() * W();
-    }
-
-    const d = Math.hypot(o.x - miniGame.playerX, o.y - H() * 0.8);
-    if (d < o.r + 20) miniGame.progress = Math.max(0, miniGame.progress - 0.1);
-  });
-
-  miniGame.progress += dt * 0.0002;
-  if (miniGame.progress >= 1) {
-    miniGame = null;
-    gameState.subState = "dialogue";
-    showDialogue(scenes[0].dialogues[gameState.dialogueIndex]);
-  }
-}
-
-function drawChaseGame() {
-  ctx.fillStyle = "#666";
-  ctx.fillRect(0, 0, W(), H());
-
-  miniGame.obstacles.forEach(o => {
-    ctx.fillStyle = "#333";
-    ctx.beginPath();
-    ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
-    ctx.fill();
-  });
-
-  drawJuliette(miniGame.playerX, H() * 0.8, 0.8, "early", "neutral");
-  drawCeline(W() / 2, H() * 0.3, 0.8, "early", "smirk");
-
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(W() * 0.2, 20, W() * 0.6, 6);
-  ctx.fillStyle = "#000";
-  ctx.fillRect(W() * 0.2, 20, W() * 0.6 * miniGame.progress, 6);
-}
-
-/* ---------- 3. 타로 ---------- */
-
-function startTarotGame() {
-  miniGame = {
-    type: "tarot",
-    cards: [
-      { name: "매달린 사람", flipped: false },
-      { name: "전차", flipped: false },
-      { name: "은둔자", flipped: false },
-      { name: "태양", flipped: false },
-      { name: "죽음", flipped: false }
-    ]
-  };
-  hideDialogue();
-}
-
-function updateTarotGame() {
-  if (!justTapped) return;
-
-  miniGame.cards.forEach((c, i) => {
-    const cx = W() * (0.2 + i * 0.15);
-    const cy = H() * 0.6;
-    if (!c.flipped &&
-        tapPos.x > cx - 40 && tapPos.x < cx + 40 &&
-        tapPos.y > cy - 60 && tapPos.y < cy + 60) {
-      c.flipped = true;
-    }
-  });
-
-  if (miniGame.cards.every(c => c.flipped)) {
-    miniGame = null;
-    gameState.subState = "dialogue";
-    showDialogue(scenes[1].dialogues[gameState.dialogueIndex]);
-  }
-}
-
-function drawTarotGame() {
-  miniGame.cards.forEach((c, i) => {
-    const x = W() * (0.2 + i * 0.15);
-    const y = H() * 0.6;
-
-    ctx.fillStyle = "#222";
-    ctx.fillRect(x - 40, y - 60, 80, 120);
-
-    if (c.flipped) {
-      ctx.fillStyle = "#fff";
-      ctx.font = "12px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(c.name, x, y);
-    } else {
-      ctx.fillStyle = "#555";
-      ctx.fillRect(x - 35, y - 55, 70, 110);
-    }
-  });
-}
-
-/* ---------- 4. 사탕 퍼즐 ---------- */
-
-function startCandyPuzzle() {
-  miniGame = {
-    type: "candy",
-    candies: [
-      { color: "pink", size: 40, x: W() * 0.2, y: H() * 0.6 },
-      { color: "purple", size: 35, x: W() * 0.35, y: H() * 0.6 },
-      { color: "violet", size: 30, x: W() * 0.5, y: H() * 0.6 },
-      { color: "red", size: 25, x: W() * 0.65, y: H() * 0.6 }
-    ],
-    slots: [
-      { x: W() * 0.3, y: H() * 0.8 },
-      { x: W() * 0.4, y: H() * 0.8 },
-      { x: W() * 0.5, y: H() * 0.8 },
-      { x: W() * 0.6, y: H() * 0.8 }
-    ],
-    dragging: null
-  };
-  hideDialogue();
-}
-
-function updateCandyPuzzle() {
-  if (dragging && miniGame.dragging) {
-    miniGame.dragging.x = dragPos.x;
-    miniGame.dragging.y = dragPos.y;
-  }
-
-  if (justTapped) {
-    miniGame.candies.forEach(c => {
-      const d = Math.hypot(tapPos.x - c.x, tapPos.y - c.y);
-      if (d < c.size / 2 + 10) miniGame.dragging = c;
-    });
-  }
-
-  if (!dragging && miniGame.dragging) {
-    miniGame.slots.forEach((s, i) => {
-      const d = Math.hypot(miniGame.dragging.x - s.x, miniGame.dragging.y - s.y);
-      if (d < 40) {
-        miniGame.dragging.x = s.x;
-        miniGame.dragging.y = s.y;
-      }
-    });
-    miniGame.dragging = null;
-
-    const sorted = [...miniGame.candies].sort((a, b) => b.size - a.size);
-    let correct = true;
-    sorted.forEach((c, i) => {
-      if (Math.abs(c.x - miniGame.slots[i].x) > 10) correct = false;
-    });
-
-    if (correct) {
-      miniGame = null;
-      gameState.subState = "dialogue";
-      showDialogue(scenes[5].dialogues[gameState.dialogueIndex]);
-    }
-  }
-}
-
-function drawCandyPuzzle() {
-  miniGame.slots.forEach(s => {
-    ctx.strokeStyle = "#aaa";
-    ctx.beginPath();
-    ctx.arc(s.x, s.y, 22, 0, Math.PI * 2);
-    ctx.stroke();
-  });
-
-  miniGame.candies.forEach(c => {
-    let col = "#fff";
-    if (c.color === "pink") col = "#f78fb3";
-    if (c.color === "purple") col = "#9b59b6";
-    if (c.color === "violet") col = "#8e44ad";
-    if (c.color === "red") col = "#c0392b";
-
-    const g = ctx.createRadialGradient(c.x, c.y, 4, c.x, c.y, c.size);
-    g.addColorStop(0, "#fff");
-    g.addColorStop(1, col);
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(c.x, c.y, c.size / 2, 0, Math.PI * 2);
-    ctx.fill();
-  });
-}
-
-/* ---------- 5. 생일 파티 ---------- */
-
-function startBirthdayGame() {
-  miniGame = {
-    type: "birthday",
-    poisonX: W() * 0.7,
-    poisonY: H() * 0.7,
-    madeleineX: W() * 0.5,
-    madeleineY: H() * 0.6,
-    timer: 0,
-    result: null
-  };
-  hideDialogue();
-}
-
-function updateBirthdayGame(dt) {
-  miniGame.timer += dt;
-
-  if (justTapped) {
-    const d = Math.hypot(tapPos.x - miniGame.poisonX, tapPos.y - miniGame.poisonY);
-    if (d < 40) miniGame.result = "saved";
-
-    const d2 = Math.hypot(tapPos.x - miniGame.madeleineX, tapPos.y - miniGame.madeleineY);
-    if (d2 < 40 && !miniGame.result) miniGame.result = "partial";
-  }
-
-  if (miniGame.timer > 5000 && !miniGame.result) miniGame.result = "fail";
-
-  if (miniGame.result) {
-    miniGame = null;
-    gameState.subState = "dialogue";
-    showDialogue(scenes[6].dialogues[gameState.dialogueIndex]);
-  }
-}
-
-function drawBirthdayGame() {
-  ctx.fillStyle = "#8e44ad";
-  ctx.beginPath();
-  ctx.arc(miniGame.poisonX, miniGame.poisonY, 20, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = "#fff";
-  ctx.font = "10px sans-serif";
-  ctx.fillText("날 마셔", miniGame.poisonX - 14, miniGame.poisonY + 4);
-
-  drawMadeleine(miniGame.madeleineX, miniGame.madeleineY, 0.9);
-
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(W() * 0.2, 20, W() * 0.6, 6);
-  ctx.fillStyle = "#000";
-  ctx.fillRect(W() * 0.2, 20, W() * 0.6 * (miniGame.timer / 5000), 6);
-}
-
-/* ---------- 6. 보트 ---------- */
-
-function startBoatGame() {
-  miniGame = {
-    type: "boat",
-    boatX: W() / 2,
-    obstacles: Array.from({ length: 6 }, () => ({
-      x: Math.random() * W(),
-      y: -Math.random() * H(),
-      r: 20
-    })),
-    progress: 0
-  };
-  hideDialogue();
-}
-
-function updateBoatGame(dt) {
-  if (dragging) miniGame.boatX = clamp(dragPos.x, 40, W() - 40);
-
-  miniGame.obstacles.forEach(o => {
-    o.y += dt * 0.15;
-    if (o.y > H() + 50) {
-      o.y = -Math.random() * 200;
-      o.x = Math.random() * W();
-    }
-    const d = Math.hypot(o.x - miniGame.boatX, o.y - H() * 0.7);
-    if (d < o.r + 20) miniGame.progress = Math.max(0, miniGame.progress - 0.1);
-  });
-
-  miniGame.progress += dt * 0.00015;
-  if (miniGame.progress >= 1) {
-    miniGame = null;
-    gameState.subState = "dialogue";
-    showDialogue(scenes[7].dialogues[gameState.dialogueIndex]);
-  }
-}
-
-function drawBoatGame() {
-  drawSeine();
-
-  miniGame.obstacles.forEach(o => {
-    ctx.fillStyle = "#555";
-    ctx.beginPath();
-    ctx.arc(o.x, o.y, o.r, 0, Math.PI * 2);
-    ctx.fill();
-  });
-
-  ctx.fillStyle = "#654321";
-  ctx.beginPath();
-  ctx.moveTo(miniGame.boatX - 30, H() * 0.7);
-  ctx.lineTo(miniGame.boatX + 30, H() * 0.7);
-  ctx.lineTo(miniGame.boatX + 20, H() * 0.8);
-  ctx.lineTo(miniGame.boatX - 20, H() * 0.8);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(W() * 0.2, 20, W() * 0.6, 6);
-  ctx.fillStyle = "#000";
-  ctx.fillRect(W() * 0.2, 20, W() * 0.6 * miniGame.progress, 6);
-}
-
-/* =========================================================
-   장면 렌더링
-   ========================================================= */
-
-function drawScene() {
-  switch (gameState.scene) {
-    case 0:
-      drawMontmartre();
-      drawJuliette(W() * 0.4, H() * 0.65, 0.9, "early", "shy");
-      drawCeline(W() * 0.7, H() * 0.65, 0.9, "early", "smirk");
-      break;
-    case 1:
-      drawApartment();
-      drawJuliette(W() * 0.35, H() * 0.65, 0.9, "early", "neutral");
-      drawCeline(W() * 0.65, H() * 0.65, 0.9, "early", "happy");
-      break;
-    case 2:
-      drawMansionOutside();
-      drawJuliette(W() * 0.4, H() * 0.7, 0.9, "mid", "neutral");
-      drawCeline(W() * 0.6, H() * 0.7, 0.9, "mid", "smirk");
-      break;
-    case 3:
-      drawMansionInside();
-      drawCamille(W() * 0.25, H() * 0.65, 0.9);
-      drawSophie(W() * 0.5, H() * 0.65, 0.9);
-      drawOlivier(W() * 0.75, H() * 0.65, 0.9);
-      drawMadeleine(W() * 0.5, H() * 0.45, 0.9);
-      break;
-    case 4:
-      drawCabaret();
-      drawCeline(W() * 0.5, H() * 0.6, 1.0, "magician", "happy");
-      drawJuliette(W() * 0.8, H() * 0.7, 0.7, "mid", "shy");
-      break;
-    case 5:
-      drawNightApartment();
-      drawJuliette(W() * 0.4, H() * 0.65, 0.9, "late", "neutral");
-      drawCeline(W() * 0.65, H() * 0.65, 0.9, "mid", "smirk");
-      break;
-    case 6:
-      drawBirthday();
-      drawMadeleine(W() * 0.5, H() * 0.6, 0.9);
-      drawCamille(W() * 0.3, H() * 0.7, 0.9);
-      drawSophie(W() * 0.7, H() * 0.7, 0.9);
-      break;
-    case 7:
-      drawSeine();
-      drawJuliette(W() * 0.45, H() * 0.7, 0.8, "late", "neutral");
-      drawCeline(W() * 0.55, H() * 0.7, 0.8, "mid", "happy");
-      break;
-    case 8:
-      drawParkSpring();
-      drawCeline(W() * 0.45, H() * 0.65, 0.9, "early", "neutral");
-      drawJuliette(W() * 0.65, H() * 0.65, 0.9, "late", "happy");
-      break;
-  }
-}
-
-/* =========================================================
-   대사 시스템
-   ========================================================= */
 
 function nextDialogue() {
   const scene = scenes[gameState.scene];
-
   if (gameState.dialogueIndex < scene.dialogues.length - 1) {
     gameState.dialogueIndex++;
-    showDialogue(scene.dialogues[gameState.dialogueIndex]);
   } else {
     gameState.dialogueIndex = 0;
     advanceScene();
@@ -1244,132 +128,304 @@ function nextDialogue() {
 }
 
 function advanceScene() {
-  switch (gameState.scene) {
-    case 0:
-      if (!gameState.flags.pickupDone) {
-        gameState.flags.pickupDone = true;
-        startPickupGame();
-      } else if (!gameState.flags.chaseDone) {
-        gameState.flags.chaseDone = true;
-        startChaseGame();
-      } else {
-        gameState.scene++;
-        showDialogue(scenes[1].dialogues[0]);
-      }
-      break;
-
-    case 1:
-      if (!gameState.flags.tarotDone) {
-        gameState.flags.tarotDone = true;
-        startTarotGame();
-      } else {
-        gameState.scene++;
-        showDialogue(scenes[2].dialogues[0]);
-      }
-      break;
-
-    case 2:
-      gameState.scene++;
-      showDialogue(scenes[3].dialogues[0]);
-      break;
-
-    case 3:
-      gameState.scene++;
-      showDialogue(scenes[4].dialogues[0]);
-      break;
-
-    case 4:
-      gameState.scene++;
-      showDialogue(scenes[5].dialogues[0]);
-      break;
-
-    case 5:
-      if (!gameState.flags.candyDone) {
-        gameState.flags.candyDone = true;
-        startCandyPuzzle();
-      } else {
-        gameState.scene++;
-        showDialogue(scenes[6].dialogues[0]);
-      }
-      break;
-
-    case 6:
-      if (!gameState.flags.birthdayDone) {
-        gameState.flags.birthdayDone = true;
-        startBirthdayGame();
-      } else {
-        gameState.scene++;
-        showDialogue(scenes[7].dialogues[0]);
-      }
-      break;
-
-    case 7:
-      if (!gameState.flags.boatDone) {
-        gameState.flags.boatDone = true;
-        startBoatGame();
-      } else {
-        gameState.scene++;
-        showDialogue(scenes[8].dialogues[0]);
-      }
-      break;
-
-    case 8:
-      showDialogue("THE END");
-      break;
+  if (gameState.scene === 0) {
+    startPickupGame();
+  } else {
+    gameState.scene++;
+    gameState.mode = "dialogue";
   }
 }
 
-/* =========================================================
-   메인 루프
-   ========================================================= */
+function startPickupGame() {
+  gameState.mode = "pickup";
+  pickupItems.forEach(i => i.picked = false);
+  gameState.draggingItem = null;
+}
 
-function loop(time) {
-  const dt = time - lastTime;
-  lastTime = time;
+/* =====================
+   UPDATE LOGIC
+===================== */
 
-  ctx.clearRect(0, 0, W(), H());
-  drawScene();
+function update() {
+  if (gameState.mode === "pickup") {
+    updatePickup();
+  }
+}
 
-  if (miniGame) {
-    if (miniGame.type === "pickup") {
-      updatePickupGame();
-      drawPickupGame();
-    }
-    if (miniGame.type === "chase") {
-      updateChaseGame(dt);
-      drawChaseGame();
-    }
-    if (miniGame.type === "tarot") {
-      updateTarotGame();
-      drawTarotGame();
-    }
-    if (miniGame.type === "candy") {
-      updateCandyPuzzle();
-      drawCandyPuzzle();
-    }
-    if (miniGame.type === "birthday") {
-      updateBirthdayGame(dt);
-      drawBirthdayGame();
-    }
-    if (miniGame.type === "boat") {
-      updateBoatGame(dt);
-      drawBoatGame();
+function updatePickup() {
+  const x = gameState.touchX;
+  const y = gameState.touchY;
+
+  if (isTouching && !gameState.draggingItem) {
+    for (const item of pickupItems) {
+      if (!item.picked && distance(x, y, item.x, item.y) < item.r) {
+        gameState.draggingItem = item;
+        break;
+      }
     }
   }
 
+  if (gameState.draggingItem) {
+    gameState.draggingItem.x = x;
+    gameState.draggingItem.y = y;
+
+    if (
+      x > bagArea.x &&
+      x < bagArea.x + bagArea.w &&
+      y > bagArea.y &&
+      y < bagArea.y + bagArea.h
+    ) {
+      gameState.draggingItem.picked = true;
+      gameState.inventory.push(gameState.draggingItem.name);
+      gameState.draggingItem = null;
+
+      if (pickupItems.every(i => i.picked)) {
+        gameState.scene = 1;
+        gameState.mode = "dialogue";
+      }
+    }
+  }
+}
+
+/* =====================
+   DRAWING
+===================== */
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (gameState.mode === "dialogue") drawDialogue();
+  if (gameState.mode === "pickup") drawPickup();
+}
+
+/* ---------- BACKGROUND ---------- */
+
+function drawParkBackground() {
+  const g = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  g.addColorStop(0, "#8B9BA5");
+  g.addColorStop(1, "#B5C5D3");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // trees
+  for (let i = 0; i < 5; i++) {
+    const x = 80 + i * 120;
+    ctx.fillStyle = "#444";
+    ctx.fillRect(x, canvas.height * 0.45, 14, 120);
+    ctx.beginPath();
+    ctx.arc(x + 7, canvas.height * 0.43, 45, 0, Math.PI * 2);
+    ctx.fillStyle = "#666";
+    ctx.fill();
+  }
+
+  // bench
+  ctx.fillStyle = "#333";
+  ctx.fillRect(canvas.width * 0.3, canvas.height * 0.62, canvas.width * 0.4, 24);
+  ctx.fillRect(canvas.width * 0.32, canvas.height * 0.66, canvas.width * 0.36, 12);
+}
+
+/* ---------- CHARACTERS ---------- */
+
+function drawJulie(x, y) {
+  ctx.save();
+  ctx.translate(x, y);
+
+  // coat
+  ctx.fillStyle = "#bbb";
+  ctx.beginPath();
+  ctx.moveTo(-22, 0);
+  ctx.lineTo(22, 0);
+  ctx.lineTo(30, 80);
+  ctx.lineTo(-30, 80);
+  ctx.closePath();
+  ctx.fill();
+
+  // scarf
+  ctx.fillStyle = "#999";
+  ctx.fillRect(-10, 10, 20, 8);
+
+  // head
+  ctx.fillStyle = "#eee";
+  ctx.beginPath();
+  ctx.arc(0, -18, 16, 0, Math.PI * 2);
+  ctx.fill();
+
+  // hair (short perm)
+  ctx.fillStyle = "#ff8c42";
+  for (let i = -12; i <= 12; i += 6) {
+    ctx.beginPath();
+    ctx.arc(i, -26, 6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // glasses
+  ctx.strokeStyle = "#333";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(-6, -18, 5, 0, Math.PI * 2);
+  ctx.arc(6, -18, 5, 0, Math.PI * 2);
+  ctx.moveTo(-1, -18);
+  ctx.lineTo(1, -18);
+  ctx.stroke();
+
+  // eyes
+  ctx.fillStyle = "#111";
+  ctx.beginPath();
+  ctx.arc(-6, -18, 2, 0, Math.PI * 2);
+  ctx.arc(6, -18, 2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // book
+  ctx.fillStyle = "#222";
+  ctx.fillRect(-24, 30, 16, 20);
+
+  ctx.restore();
+}
+
+function drawCeline(x, y) {
+  ctx.save();
+  ctx.translate(x, y);
+
+  // coat
+  ctx.fillStyle = "#b22222";
+  ctx.beginPath();
+  ctx.moveTo(-22, 0);
+  ctx.lineTo(22, 0);
+  ctx.lineTo(30, 90);
+  ctx.lineTo(-30, 90);
+  ctx.closePath();
+  ctx.fill();
+
+  // legs
+  ctx.fillStyle = "#111";
+  ctx.fillRect(-14, 90, 10, 36);
+  ctx.fillRect(4, 90, 10, 36);
+
+  // head
+  ctx.fillStyle = "#eee";
+  ctx.beginPath();
+  ctx.arc(0, -20, 16, 0, Math.PI * 2);
+  ctx.fill();
+
+  // hair (long black)
+  ctx.fillStyle = "#111";
+  ctx.beginPath();
+  ctx.arc(0, -22, 18, Math.PI, 0);
+  ctx.fill();
+  ctx.fillRect(-18, -22, 36, 26);
+
+  // eyes
+  ctx.fillStyle = "#111";
+  ctx.beginPath();
+  ctx.arc(-5, -20, 2, 0, Math.PI * 2);
+  ctx.arc(5, -20, 2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // smile
+  ctx.strokeStyle = "#111";
+  ctx.beginPath();
+  ctx.arc(0, -16, 6, 0, Math.PI);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/* ---------- PICKUP DRAW ---------- */
+
+function drawPickup() {
+  drawParkBackground();
+  drawJulie(canvas.width * 0.4, canvas.height * 0.55);
+  drawCeline(canvas.width * 0.65, canvas.height * 0.5);
+
+  // bag area
+  bagArea.x = canvas.width * 0.35;
+  bagArea.y = canvas.height * 0.78;
+  bagArea.w = canvas.width * 0.3;
+  bagArea.h = 70;
+
+  ctx.fillStyle = "rgba(0,0,0,0.2)";
+  ctx.fillRect(bagArea.x, bagArea.y, bagArea.w, bagArea.h);
+  ctx.fillStyle = "#000";
+  ctx.font = "16px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText("가방에 드래그", bagArea.x + bagArea.w / 2, bagArea.y + 42);
+
+  // items
+  for (const item of pickupItems) {
+    if (item.picked) continue;
+    ctx.beginPath();
+    ctx.arc(item.x, item.y, item.r, 0, Math.PI * 2);
+    ctx.fillStyle = "#fff";
+    ctx.fill();
+    ctx.strokeStyle = "#000";
+    ctx.stroke();
+    ctx.fillStyle = "#000";
+    ctx.font = "12px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(item.name, item.x, item.y + 4);
+  }
+}
+
+/* ---------- DIALOGUE DRAW ---------- */
+
+function drawDialogue() {
+  if (gameState.scene === 0) {
+    drawParkBackground();
+    drawJulie(canvas.width * 0.35, canvas.height * 0.55);
+    drawCeline(canvas.width * 0.6, canvas.height * 0.52);
+  }
+
+  // dialogue box
+  const h = 120;
+  ctx.fillStyle = "rgba(0,0,0,0.7)";
+  ctx.fillRect(0, canvas.height - h, canvas.width, h);
+  ctx.fillStyle = "#fff";
+  ctx.font = "18px sans-serif";
+  ctx.textAlign = "left";
+  wrapText(
+    scenes[gameState.scene].dialogues[gameState.dialogueIndex],
+    20,
+    canvas.height - h + 36,
+    canvas.width - 40,
+    26
+  );
+
+  ctx.font = "12px sans-serif";
+  ctx.fillText("탭해서 계속", canvas.width - 90, canvas.height - 16);
+}
+
+/* =====================
+   UTIL
+===================== */
+
+function distance(x1, y1, x2, y2) {
+  return Math.hypot(x1 - x2, y1 - y2);
+}
+
+function wrapText(text, x, y, maxWidth, lineHeight) {
+  const words = text.split(" ");
+  let line = "";
+  for (let n = 0; n < words.length; n++) {
+    const testLine = line + words[n] + " ";
+    const metrics = ctx.measureText(testLine);
+    if (metrics.width > maxWidth && n > 0) {
+      ctx.fillText(line, x, y);
+      line = words[n] + " ";
+      y += lineHeight;
+    } else {
+      line = testLine;
+    }
+  }
+  ctx.fillText(line, x, y);
+}
+
+/* =====================
+   MAIN LOOP
+===================== */
+
+function loop() {
+  update();
+  draw();
   requestAnimationFrame(loop);
-  justTapped = false;
 }
-
-/* =========================================================
-   초기화
-   ========================================================= */
-
-showDialogue(scenes[0].dialogues[0]);
-
-dialogueBox.addEventListener("click", () => {
-  if (miniGame) return;
-  nextDialogue();
-});
-
-requestAnimationFrame(loop);
+loop();
