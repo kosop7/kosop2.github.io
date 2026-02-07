@@ -34,16 +34,14 @@ const gameState = {
   choiceButtons: [],
   subStage: 0,
   score: 0,
-
-  // candy game
   candyOrder: [],
 };
 
 /* =====================
-   INPUT SYSTEM (디바운스 처리)
+   INPUT SYSTEM (터치 디바운스)
 ===================== */
 let isTouching = false;
-const TAP_DELAY = 250;
+const TAP_DELAY = 280;
 
 function canTap() {
   const now = Date.now();
@@ -89,11 +87,10 @@ canvas.addEventListener("mouseup", () => {
 });
 
 /* =====================
-   STORY DATA (원문 그대로)
+   STORY DATA (원문 유지)
 ===================== */
 
 const scenes = [
-  // 0
   {
     name: "몽마르뜨 공원",
     dialogues: [
@@ -102,7 +99,6 @@ const scenes = [
       "줄리: \"잠깐, 이거 좀 적어줘요...\""
     ]
   },
-  // 1
   {
     name: "줄리의 아파트",
     dialogues: [
@@ -111,7 +107,6 @@ const scenes = [
       "(타로카드 읽기 장면)"
     ]
   },
-  // 2
   {
     name: "저택 앞",
     dialogues: [
@@ -120,7 +115,6 @@ const scenes = [
       "(문고리 터치 시 안으로 들어감)"
     ]
   },
-  // 3
   {
     name: "저택 내부",
     dialogues: [
@@ -129,7 +123,6 @@ const scenes = [
       "올리비에: \"글쎄, 모르겠네요...\""
     ]
   },
-  // 4
   {
     name: "카바레 클럽",
     dialogues: [
@@ -137,7 +130,6 @@ const scenes = [
       "(뒤에서 줄리가 구경함)"
     ]
   },
-  // 5
   {
     name: "줄리의 아파트 (밤)",
     dialogues: [
@@ -146,7 +138,6 @@ const scenes = [
       "(사탕 조합하기)"
     ]
   },
-  // 6
   {
     name: "마들린 생일",
     dialogues: [
@@ -154,7 +145,6 @@ const scenes = [
       "까미유: (나딸리의 옷을 입고) \"이 옷이, 정말요?\""
     ]
   },
-  // 7
   {
     name: "탈출",
     dialogues: [
@@ -163,7 +153,6 @@ const scenes = [
       "(보트 타기)"
     ]
   },
-  // 8
   {
     name: "공원 벤치",
     dialogues: [
@@ -282,7 +271,6 @@ function startPickupGame() {
     i.picked = false;
   });
 
-  // 위치 재설정
   pickupItems[0].x = canvas.width * 0.25;
   pickupItems[0].y = canvas.height * 0.55;
   pickupItems[1].x = canvas.width * 0.55;
@@ -430,7 +418,6 @@ function candyTap() {
 
   const correct = [5, 4, 3, 2, 1];
 
-  // 틀리면 리셋
   for (let i = 0; i < gameState.candyOrder.length; i++) {
     if (gameState.candyOrder[i] !== correct[i]) {
       gameState.candyOrder = [];
@@ -439,7 +426,6 @@ function candyTap() {
     }
   }
 
-  // 성공
   if (gameState.candyOrder.length === correct.length) {
     gameState.scene = 6;
     gameState.mode = "dialogue";
@@ -505,13 +491,12 @@ function update() {
 function draw() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  // background
   if (gameState.scene === 0) drawParkBackground();
   if (gameState.scene === 1 || gameState.scene === 5) drawApartmentBackground();
   if (gameState.scene === 2 || gameState.scene === 3 || gameState.scene === 6) drawMansionBackground();
   if (gameState.scene === 4) drawCabaretBackground();
-  if (gameState.scene === 7) drawStreetBackground();
-  if (gameState.scene === 8) drawParkSpringBackground();
+  if (gameState.scene === 7 || gameState.scene === 8) drawRiverBackground();
+  if (gameState.scene === 9) drawParkSpringBackground();
 
   drawCharacters();
 
@@ -538,18 +523,6 @@ function drawParkBackground() {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // distant hill silhouette
-  ctx.fillStyle = "#7a8a92";
-  ctx.beginPath();
-  ctx.moveTo(0, canvas.height * 0.45);
-  ctx.lineTo(canvas.width * 0.3, canvas.height * 0.38);
-  ctx.lineTo(canvas.width * 0.6, canvas.height * 0.42);
-  ctx.lineTo(canvas.width, canvas.height * 0.35);
-  ctx.lineTo(canvas.width, canvas.height * 0.5);
-  ctx.closePath();
-  ctx.fill();
-
-  // trees
   for (let i = 0; i < 6; i++) {
     const x = 60 + i * 110;
     ctx.fillStyle = "#3a3a3a";
@@ -560,7 +533,6 @@ function drawParkBackground() {
     ctx.fill();
   }
 
-  // bench
   ctx.fillStyle = "#2f2f2f";
   ctx.fillRect(canvas.width * 0.22, canvas.height * 0.62, canvas.width * 0.56, 22);
   ctx.fillRect(canvas.width * 0.25, canvas.height * 0.66, canvas.width * 0.5, 12);
@@ -596,7 +568,6 @@ function drawApartmentBackground() {
   ctx.fillStyle = "#dedede";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // wall texture
   for (let i = 0; i < canvas.width; i += 60) {
     ctx.strokeStyle = "rgba(0,0,0,0.03)";
     ctx.beginPath();
@@ -605,7 +576,6 @@ function drawApartmentBackground() {
     ctx.stroke();
   }
 
-  // bookshelf
   ctx.fillStyle = "#a9a9a9";
   ctx.fillRect(30, 80, canvas.width * 0.42, 12);
   ctx.fillRect(30, 170, canvas.width * 0.42, 12);
@@ -616,13 +586,11 @@ function drawApartmentBackground() {
     ctx.fillRect(40 + i * 40, 90, 26, 70);
   }
 
-  // desk
   ctx.fillStyle = "#999";
   ctx.fillRect(canvas.width * 0.55, canvas.height * 0.6, canvas.width * 0.35, 40);
   ctx.fillRect(canvas.width * 0.58, canvas.height * 0.64, 20, 80);
   ctx.fillRect(canvas.width * 0.85, canvas.height * 0.64, 20, 80);
 
-  // window
   ctx.fillStyle = "#bfcdd6";
   ctx.fillRect(canvas.width * 0.65, 80, canvas.width * 0.25, 160);
   ctx.strokeStyle = "#888";
@@ -639,7 +607,6 @@ function drawMansionBackground() {
   ctx.fillStyle = "#555";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // wallpaper pattern
   for (let y = 0; y < canvas.height; y += 40) {
     for (let x = 0; x < canvas.width; x += 40) {
       ctx.strokeStyle = "rgba(255,255,255,0.03)";
@@ -647,12 +614,10 @@ function drawMansionBackground() {
     }
   }
 
-  // heavy curtains
   ctx.fillStyle = "#3b3b3b";
   ctx.fillRect(0, 0, canvas.width * 0.15, canvas.height);
   ctx.fillRect(canvas.width * 0.85, 0, canvas.width * 0.15, canvas.height);
 
-  // fireplace
   ctx.fillStyle = "#333";
   ctx.fillRect(canvas.width * 0.4, canvas.height * 0.55, canvas.width * 0.2, 120);
   ctx.fillStyle = "#222";
@@ -663,7 +628,6 @@ function drawCabaretBackground() {
   ctx.fillStyle = "#2b0000";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // velvet curtains
   ctx.fillStyle = "#5a0000";
   ctx.fillRect(0, 0, canvas.width, 140);
   ctx.fillRect(0, canvas.height - 140, canvas.width, 140);
@@ -680,11 +644,9 @@ function drawCabaretBackground() {
     ctx.stroke();
   }
 
-  // stage
   ctx.fillStyle = "#111";
   ctx.fillRect(canvas.width * 0.2, canvas.height * 0.58, canvas.width * 0.6, 120);
 
-  // spotlight
   const g = ctx.createRadialGradient(
     canvas.width / 2,
     canvas.height * 0.48,
@@ -699,29 +661,23 @@ function drawCabaretBackground() {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 }
 
-function drawStreetBackground() {
-  ctx.fillStyle = "#222";
+function drawRiverBackground() {
+  ctx.fillStyle = "#223";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // pavement
-  ctx.fillStyle = "#444";
-  ctx.fillRect(0, canvas.height * 0.7, canvas.width, 120);
-
-  for (let i = 0; i < canvas.width; i += 80) {
-    ctx.strokeStyle = "#555";
-    ctx.strokeRect(i, canvas.height * 0.7, 80, 120);
-  }
-
-  // river
-  const g = ctx.createLinearGradient(0, canvas.height * 0.45, 0, canvas.height * 0.65);
-  g.addColorStop(0, "#223");
-  g.addColorStop(1, "#335");
+  const g = ctx.createLinearGradient(0, canvas.height * 0.45, 0, canvas.height);
+  g.addColorStop(0, "#334");
+  g.addColorStop(1, "#112");
   ctx.fillStyle = g;
-  ctx.fillRect(0, canvas.height * 0.45, canvas.width, 120);
+  ctx.fillRect(0, canvas.height * 0.45, canvas.width, canvas.height * 0.55);
 
-  // bridge shadow
-  ctx.fillStyle = "rgba(0,0,0,0.4)";
-  ctx.fillRect(canvas.width * 0.15, canvas.height * 0.42, canvas.width * 0.7, 20);
+  for (let i = 0; i < canvas.width; i += 60) {
+    ctx.strokeStyle = "rgba(255,255,255,0.03)";
+    ctx.beginPath();
+    ctx.moveTo(i, canvas.height * 0.45);
+    ctx.lineTo(i, canvas.height);
+    ctx.stroke();
+  }
 }
 
 /* =====================================================
@@ -730,25 +686,25 @@ function drawStreetBackground() {
 
 function drawCharacters() {
   if (gameState.scene === 0 || gameState.scene === 8) {
-    drawJulie(canvas.width * 0.35, canvas.height * 0.55, "coat");
-    drawCeline(canvas.width * 0.6, canvas.height * 0.52, "coat");
+    drawJulie(canvas.width * 0.32, canvas.height * 0.55, "coat");
+    drawCeline(canvas.width * 0.62, canvas.height * 0.55, "coat");
   }
   if (gameState.scene === 1 || gameState.scene === 5) {
-    drawJulie(canvas.width * 0.35, canvas.height * 0.55, "glasses");
-    drawCeline(canvas.width * 0.6, canvas.height * 0.52, "casual");
+    drawJulie(canvas.width * 0.32, canvas.height * 0.55, "glasses");
+    drawCeline(canvas.width * 0.62, canvas.height * 0.55, "casual");
   }
   if (gameState.scene === 2 || gameState.scene === 3 || gameState.scene === 6) {
-    drawJulie(canvas.width * 0.3, canvas.height * 0.55, "coat");
+    drawJulie(canvas.width * 0.28, canvas.height * 0.55, "coat");
     drawCeline(canvas.width * 0.6, canvas.height * 0.55, "coat");
-    drawMadeline(canvas.width * 0.5, canvas.height * 0.58);
+    drawMadeline(canvas.width * 0.48, canvas.height * 0.6);
   }
   if (gameState.scene === 4) {
     drawCeline(canvas.width * 0.52, canvas.height * 0.52, "magician");
-    drawJulie(canvas.width * 0.3, canvas.height * 0.55, "celine");
+    drawJulie(canvas.width * 0.28, canvas.height * 0.55, "celine");
   }
   if (gameState.scene === 7) {
-    drawJulie(canvas.width * 0.35, canvas.height * 0.55, "coat");
-    drawCeline(canvas.width * 0.6, canvas.height * 0.55, "coat");
+    drawJulie(canvas.width * 0.32, canvas.height * 0.55, "coat");
+    drawCeline(canvas.width * 0.62, canvas.height * 0.55, "coat");
   }
 }
 
@@ -758,13 +714,11 @@ function drawJulie(x, y, outfit = "coat") {
   ctx.save();
   ctx.translate(x, y);
 
-  // shadow
   ctx.fillStyle = "rgba(0,0,0,0.25)";
   ctx.beginPath();
   ctx.ellipse(0, 108, 26, 10, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // legs
   ctx.fillStyle = "#777";
   ctx.fillRect(-12, 90, 10, 38);
   ctx.fillRect(2, 90, 10, 38);
@@ -772,7 +726,6 @@ function drawJulie(x, y, outfit = "coat") {
   ctx.fillRect(-13, 124, 12, 6);
   ctx.fillRect(1, 124, 12, 6);
 
-  // torso base
   ctx.fillStyle = "#ddd";
   ctx.beginPath();
   ctx.moveTo(-24, 0);
@@ -782,13 +735,10 @@ function drawJulie(x, y, outfit = "coat") {
   ctx.closePath();
   ctx.fill();
 
-  // clothing
   if (outfit === "coat") {
-    // trench coat
     ctx.fillStyle = "#c7b394";
     ctx.fillRect(-28, 8, 56, 82);
 
-    // lapels
     ctx.fillStyle = "#b19d7f";
     ctx.beginPath();
     ctx.moveTo(-10, 8);
@@ -796,7 +746,6 @@ function drawJulie(x, y, outfit = "coat") {
     ctx.lineTo(10, 8);
     ctx.fill();
 
-    // buttons
     ctx.fillStyle = "#888";
     for (let i = 0; i < 4; i++) {
       ctx.beginPath();
@@ -805,14 +754,12 @@ function drawJulie(x, y, outfit = "coat") {
       ctx.fill();
     }
 
-    // scarf
     ctx.fillStyle = "#a9a9a9";
     ctx.fillRect(-14, 12, 28, 8);
     ctx.fillRect(-6, 20, 8, 26);
   }
 
   if (outfit === "glasses") {
-    // striped shirt
     ctx.fillStyle = "#eee";
     ctx.fillRect(-28, 10, 56, 80);
     ctx.strokeStyle = "#bbb";
@@ -825,36 +772,30 @@ function drawJulie(x, y, outfit = "coat") {
   }
 
   if (outfit === "celine") {
-    // red borrowed outfit
     ctx.fillStyle = "#b22222";
     ctx.fillRect(-28, 10, 56, 80);
     ctx.fillStyle = "#881818";
     ctx.fillRect(-28, 50, 56, 40);
   }
 
-  // arms
   ctx.fillStyle = "#ddd";
   ctx.fillRect(-36, 20, 10, 48);
   ctx.fillRect(26, 20, 10, 48);
 
-  // hands
   ctx.fillStyle = "#eee";
   ctx.beginPath();
   ctx.arc(-31, 68, 6, 0, Math.PI * 2);
   ctx.arc(31, 68, 6, 0, Math.PI * 2);
   ctx.fill();
 
-  // neck
   ctx.fillStyle = "#eee";
   ctx.fillRect(-6, -2, 12, 8);
 
-  // head
   ctx.fillStyle = "#f2f2f2";
   ctx.beginPath();
   ctx.arc(0, -22, 18, 0, Math.PI * 2);
   ctx.fill();
 
-  // hair — short orange perm (multiple curls)
   ctx.fillStyle = "#ff8c42";
   for (let y2 = -36; y2 <= -20; y2 += 6) {
     for (let x2 = -12; x2 <= 12; x2 += 6) {
@@ -864,13 +805,11 @@ function drawJulie(x, y, outfit = "coat") {
     }
   }
 
-  // hair outline
   ctx.strokeStyle = "#e57932";
   ctx.beginPath();
   ctx.arc(0, -26, 18, Math.PI, 0);
   ctx.stroke();
 
-  // eyebrows
   ctx.strokeStyle = "#a85a24";
   ctx.beginPath();
   ctx.moveTo(-10, -26);
@@ -879,14 +818,12 @@ function drawJulie(x, y, outfit = "coat") {
   ctx.lineTo(10, -26);
   ctx.stroke();
 
-  // eyes
   ctx.fillStyle = "#222";
   ctx.beginPath();
   ctx.arc(-6, -22, 2.5, 0, Math.PI * 2);
   ctx.arc(6, -22, 2.5, 0, Math.PI * 2);
   ctx.fill();
 
-  // eyelids (slightly shy look)
   ctx.strokeStyle = "#777";
   ctx.beginPath();
   ctx.moveTo(-9, -24);
@@ -895,20 +832,17 @@ function drawJulie(x, y, outfit = "coat") {
   ctx.lineTo(9, -24);
   ctx.stroke();
 
-  // nose
   ctx.strokeStyle = "#bbb";
   ctx.beginPath();
   ctx.moveTo(0, -20);
   ctx.lineTo(1, -16);
   ctx.stroke();
 
-  // mouth
   ctx.strokeStyle = "#666";
   ctx.beginPath();
   ctx.arc(0, -14, 6, 0, Math.PI * 0.9);
   ctx.stroke();
 
-  // glasses
   if (outfit === "glasses") {
     ctx.strokeStyle = "#555";
     ctx.lineWidth = 2;
@@ -921,7 +855,6 @@ function drawJulie(x, y, outfit = "coat") {
     ctx.lineWidth = 1;
   }
 
-  // book (always)
   ctx.fillStyle = "#222";
   ctx.fillRect(-34, 40, 18, 26);
   ctx.fillStyle = "#444";
@@ -932,19 +865,17 @@ function drawJulie(x, y, outfit = "coat") {
   ctx.restore();
 }
 
-/* ---------------- CELINE ---------------- */
+/* ---------------- CELINE (FIXED FACE) ---------------- */
 
 function drawCeline(x, y, outfit = "coat") {
   ctx.save();
   ctx.translate(x, y);
 
-  // shadow
   ctx.fillStyle = "rgba(0,0,0,0.28)";
   ctx.beginPath();
   ctx.ellipse(0, 112, 28, 11, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // legs
   ctx.fillStyle = "#111";
   ctx.fillRect(-14, 92, 12, 42);
   ctx.fillRect(2, 92, 12, 42);
@@ -952,7 +883,6 @@ function drawCeline(x, y, outfit = "coat") {
   ctx.fillRect(-15, 132, 14, 6);
   ctx.fillRect(1, 132, 14, 6);
 
-  // torso base
   ctx.fillStyle = "#ddd";
   ctx.beginPath();
   ctx.moveTo(-24, 0);
@@ -962,13 +892,9 @@ function drawCeline(x, y, outfit = "coat") {
   ctx.closePath();
   ctx.fill();
 
-  // clothing
   if (outfit === "coat") {
-    // red coat
     ctx.fillStyle = "#b22222";
     ctx.fillRect(-28, 8, 56, 92);
-
-    // seams
     ctx.strokeStyle = "#8b1a1a";
     ctx.beginPath();
     ctx.moveTo(-20, 8);
@@ -976,18 +902,13 @@ function drawCeline(x, y, outfit = "coat") {
     ctx.moveTo(20, 8);
     ctx.lineTo(20, 100);
     ctx.stroke();
-
-    // belt
     ctx.fillStyle = "#8b1a1a";
     ctx.fillRect(-28, 48, 56, 6);
   }
 
   if (outfit === "casual") {
-    // black top
     ctx.fillStyle = "#222";
     ctx.fillRect(-28, 10, 56, 46);
-
-    // patterned skirt
     ctx.fillStyle = "#444";
     ctx.fillRect(-28, 56, 56, 44);
     ctx.strokeStyle = "#666";
@@ -1000,11 +921,9 @@ function drawCeline(x, y, outfit = "coat") {
   }
 
   if (outfit === "magician") {
-    // black dress
     ctx.fillStyle = "#111";
     ctx.fillRect(-28, 10, 56, 90);
 
-    // sequins
     ctx.fillStyle = "#333";
     for (let i = 0; i < 10; i++) {
       ctx.beginPath();
@@ -1012,7 +931,6 @@ function drawCeline(x, y, outfit = "coat") {
       ctx.fill();
     }
 
-    // cape
     ctx.fillStyle = "#000";
     ctx.beginPath();
     ctx.moveTo(-42, 8);
@@ -1021,7 +939,6 @@ function drawCeline(x, y, outfit = "coat") {
     ctx.closePath();
     ctx.fill();
 
-    // top hat
     ctx.fillStyle = "#000";
     ctx.fillRect(-18, -62, 36, 34);
     ctx.fillRect(-24, -30, 48, 8);
@@ -1029,45 +946,33 @@ function drawCeline(x, y, outfit = "coat") {
     ctx.fillRect(-18, -50, 36, 4);
   }
 
-  // arms
   ctx.fillStyle = "#ddd";
   ctx.fillRect(-36, 20, 10, 54);
   ctx.fillRect(26, 20, 10, 54);
 
-  // hands
   ctx.fillStyle = "#eee";
   ctx.beginPath();
   ctx.arc(-31, 76, 6, 0, Math.PI * 2);
   ctx.arc(31, 76, 6, 0, Math.PI * 2);
   ctx.fill();
 
-  // neck
   ctx.fillStyle = "#eee";
   ctx.fillRect(-6, -2, 12, 8);
 
-  // head
+  // ---- HEAD ----
   ctx.fillStyle = "#f5f5f5";
   ctx.beginPath();
   ctx.arc(0, -24, 18, 0, Math.PI * 2);
   ctx.fill();
 
-  /* ---- FIXED FACE VISIBILITY ---- */
-
-  // hair back layer
+  // ---- HAIR BACK (BEHIND HEAD) ----
   ctx.fillStyle = "#111";
   ctx.beginPath();
   ctx.arc(0, -26, 20, Math.PI, 0);
   ctx.fill();
   ctx.fillRect(-20, -26, 40, 34);
 
-  // bangs (raised so eyes visible)
-  ctx.fillStyle = "#0a0a0a";
-  ctx.beginPath();
-  ctx.moveTo(-14, -30);
-  ctx.lineTo(0, -22);
-  ctx.lineTo(14, -30);
-  ctx.closePath();
-  ctx.fill();
+  // ---- FACE FEATURES (DRAW BEFORE BANGS) ----
 
   // eyebrows
   ctx.strokeStyle = "#000";
@@ -1079,7 +984,7 @@ function drawCeline(x, y, outfit = "coat") {
   ctx.lineTo(9, -28);
   ctx.stroke();
 
-  // eyes (bigger & higher contrast)
+  // eyes
   ctx.fillStyle = "#000";
   ctx.beginPath();
   ctx.arc(-6, -23, 3, 0, Math.PI * 2);
@@ -1111,6 +1016,17 @@ function drawCeline(x, y, outfit = "coat") {
   ctx.stroke();
   ctx.lineWidth = 1;
 
+  // ---- BANGS (CUT HIGH SO FACE IS CLEAR) ----
+  ctx.fillStyle = "#0a0a0a";
+  ctx.beginPath();
+  ctx.moveTo(-14, -32);
+  ctx.lineTo(-6, -20);
+  ctx.lineTo(0, -22);
+  ctx.lineTo(6, -20);
+  ctx.lineTo(14, -32);
+  ctx.closePath();
+  ctx.fill();
+
   ctx.restore();
 }
 
@@ -1120,13 +1036,11 @@ function drawMadeline(x, y) {
   ctx.save();
   ctx.translate(x, y);
 
-  // shadow
   ctx.fillStyle = "rgba(0,0,0,0.22)";
   ctx.beginPath();
   ctx.ellipse(0, 106, 24, 9, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // legs
   ctx.fillStyle = "#ddd";
   ctx.fillRect(-10, 88, 8, 34);
   ctx.fillRect(2, 88, 8, 34);
@@ -1134,7 +1048,6 @@ function drawMadeline(x, y) {
   ctx.fillRect(-11, 120, 10, 5);
   ctx.fillRect(1, 120, 10, 5);
 
-  // dress
   ctx.fillStyle = "#f4f4f4";
   ctx.beginPath();
   ctx.moveTo(-22, 0);
@@ -1144,7 +1057,6 @@ function drawMadeline(x, y) {
   ctx.closePath();
   ctx.fill();
 
-  // lace hem
   ctx.strokeStyle = "#ddd";
   for (let i = -30; i <= 30; i += 6) {
     ctx.beginPath();
@@ -1152,7 +1064,6 @@ function drawMadeline(x, y) {
     ctx.stroke();
   }
 
-  // waist ribbon
   ctx.fillStyle = "#ddd";
   ctx.fillRect(-20, 40, 40, 6);
   ctx.beginPath();
@@ -1163,40 +1074,32 @@ function drawMadeline(x, y) {
   ctx.closePath();
   ctx.fill();
 
-  // arms
   ctx.fillStyle = "#eee";
   ctx.fillRect(-34, 20, 10, 50);
   ctx.fillRect(24, 20, 10, 50);
 
-  // hands
   ctx.fillStyle = "#f0f0f0";
   ctx.beginPath();
   ctx.arc(-29, 70, 5, 0, Math.PI * 2);
   ctx.arc(29, 70, 5, 0, Math.PI * 2);
   ctx.fill();
 
-  // neck
   ctx.fillStyle = "#f0f0f0";
   ctx.fillRect(-5, -2, 10, 8);
 
-  // head
   ctx.fillStyle = "#fafafa";
   ctx.beginPath();
   ctx.arc(0, -22, 16, 0, Math.PI * 2);
   ctx.fill();
 
-  // hair — blonde bob
   ctx.fillStyle = "#f2d57c";
   ctx.beginPath();
   ctx.arc(0, -24, 18, Math.PI, 0);
   ctx.fill();
   ctx.fillRect(-18, -24, 36, 20);
-
-  // side strands
   ctx.fillRect(-18, -24, 6, 26);
   ctx.fillRect(12, -24, 6, 26);
 
-  // sleepy eyelids
   ctx.strokeStyle = "#bbb";
   ctx.beginPath();
   ctx.moveTo(-8, -22);
@@ -1205,7 +1108,6 @@ function drawMadeline(x, y) {
   ctx.lineTo(8, -22);
   ctx.stroke();
 
-  // mouth
   ctx.strokeStyle = "#ccc";
   ctx.beginPath();
   ctx.moveTo(-3, -16);
@@ -1241,7 +1143,6 @@ function drawDialogue() {
 }
 
 function drawPickup() {
-  // bag area
   bagArea.x = canvas.width * 0.28;
   bagArea.y = canvas.height * 0.8;
   bagArea.w = canvas.width * 0.44;
@@ -1426,16 +1327,58 @@ function drawBoat() {
   ctx.fillText(`진행도: ${gameState.score} / 6`, canvas.width / 2, canvas.height * 0.55);
 }
 
-function drawEnding() {
-  ctx.fillStyle = "rgba(0,0,0,0.65)";
-  ctx.fillRect(0, canvas.height * 0.3, canvas.width, canvas.height * 0.4);
+/* ---------------- ENDING: BOAT WITH THREE ---------------- */
 
+function drawEnding() {
+  // water
+  const g = ctx.createLinearGradient(0, canvas.height * 0.4, 0, canvas.height);
+  g.addColorStop(0, "#446");
+  g.addColorStop(1, "#112");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // moon reflection
+  ctx.fillStyle = "rgba(255,255,255,0.15)";
+  ctx.beginPath();
+  ctx.ellipse(canvas.width * 0.6, canvas.height * 0.3, 120, 40, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // boat
+  ctx.fillStyle = "#3a2a1a";
+  ctx.beginPath();
+  ctx.moveTo(canvas.width * 0.25, canvas.height * 0.65);
+  ctx.lineTo(canvas.width * 0.75, canvas.height * 0.65);
+  ctx.lineTo(canvas.width * 0.68, canvas.height * 0.75);
+  ctx.lineTo(canvas.width * 0.32, canvas.height * 0.75);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = "#2a1a0a";
+  ctx.stroke();
+
+  // characters on boat
+  drawJulie(canvas.width * 0.38, canvas.height * 0.58, "coat");
+  drawMadeline(canvas.width * 0.5, canvas.height * 0.56);
+  drawCeline(canvas.width * 0.62, canvas.height * 0.58, "coat");
+
+  // oars
+  ctx.strokeStyle = "#c9b08a";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(canvas.width * 0.3, canvas.height * 0.6);
+  ctx.lineTo(canvas.width * 0.18, canvas.height * 0.5);
+  ctx.moveTo(canvas.width * 0.7, canvas.height * 0.6);
+  ctx.lineTo(canvas.width * 0.82, canvas.height * 0.5);
+  ctx.stroke();
+  ctx.lineWidth = 1;
+
+  // caption
   ctx.fillStyle = "#fff";
   ctx.font = "20px sans-serif";
   ctx.textAlign = "center";
-  ctx.fillText("끝.", canvas.width / 2, canvas.height * 0.5);
+  ctx.fillText("함께, 강 위로.", canvas.width / 2, canvas.height * 0.82);
   ctx.font = "14px sans-serif";
-  ctx.fillText("다시 시작하려면 새로고침", canvas.width / 2, canvas.height * 0.57);
+  ctx.fillText("🚣", canvas.width / 2, canvas.height * 0.87);
 }
 
 /* =====================================================
