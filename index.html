@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>셀린느와 줄리 배타러 가다</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@400;600&family=Playfair+Display:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="game-canvas"></canvas>
+        <div id="ui-overlay">
+            <div id="dialogue-box" class="hidden">
+                <div id="speaker-name"></div>
+                <div id="dialogue-text"></div>
+                <div id="next-indicator">▼</div>
+            </div>
+            <div id="choices-container" class="hidden"></div>
+            <div id="inventory" class="hidden"></div>
+            <div id="chapter-title" class="hidden"></div>
+            <div id="interaction-hint" class="hidden">터치하여 진행</div>
+            <div id="debug-info"></div>
+        </div>
+        <div id="main-menu" class="screen">
+            <h1>셀린느와 줄리<br>배타러 가다</h1>
+            <div class="menu-options">
+                <button id="start-game" class="menu-btn">게임 시작</button>
+                <button id="continue-game" class="menu-btn">이어하기</button>
+                <button id="view-collections" class="menu-btn">수집품</button>
+            </div>
+            <div class="film-grain-overlay"></div>
+        </div>
+        <div id="loading-screen" class="screen hidden">
+            <div class="loading-text">로딩 중...</div>
+            <div class="loading-bar">
+                <div class="loading-progress"></div>
+            </div>
+        </div>
+    </div>
+    <script src="game.js"></script>
+</body>
+</html>
